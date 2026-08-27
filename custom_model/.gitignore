@@ -1,0 +1,12 @@
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+checkpoints/*.pt
+checkpoints/*.tmp
+data/chats.db
+data/chats.db-shm
+data/chats.db-wal
+.streamlit/secrets.toml

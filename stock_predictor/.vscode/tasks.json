@@ -1,0 +1,36 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run Stock Predictor",
+            "type": "shell",
+            "command": "${workspaceFolder}\\..\\venv\\Scripts\\python.exe",
+            "args": [
+                "run.py"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "isBackground": true
+        },
+        {
+            "label": "Run Stock Predictor Tests",
+            "type": "shell",
+            "command": "${workspaceFolder}\\..\\venv\\Scripts\\python.exe",
+            "args": [
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-v"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        }
+    ]
+}
+

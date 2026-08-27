@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.log
+models/*.joblib
+models/*.tmp
+static/plotly.min.js
+

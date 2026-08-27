@@ -1,0 +1,532 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ app_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
+    <script src="{{ url_for('static', path='plotly.min.js') }}"></script>
+</head>
+<body data-quote-refresh-seconds="{{ quote_refresh_seconds }}">
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-mark">N</div>
+                <div>
+                    <h1>NSE Signal Lab</h1>
+                    <p>15-minute to 1-hour signal research lab</p>
+                </div>
+            </div>
+
+            <label for="stock-search">Search NSE stock</label>
+            <div class="stock-search">
+                <div class="symbol-row">
+                    <input
+                        id="stock-search"
+                        value="{{ default_symbols[0] }}"
+                        placeholder="Symbol or company name"
+                        autocomplete="off"
+                        aria-autocomplete="list"
+                        aria-controls="stock-results"
+                    >
+                    <button id="apply-symbol" class="small-button">Use</button>
+                </div>
+                <div
+                    id="stock-results"
+                    class="stock-results"
+                    role="listbox"
+                ></div>
+            </div>
+            <p class="search-help">
+                Search the catalog or enter any Yahoo NSE symbol.
+            </p>
+
+            <button id="predict-button" class="primary-button">
+                Refresh prediction
+            </button>
+            <button id="train-button" class="secondary-button">
+                Train / retrain models
+            </button>
+            <button id="continue-train-button" class="secondary-button">
+                Continue training
+            </button>
+            <p class="button-help">
+                Adds estimators when new completed candles are available.
+            </p>
+            <button id="backtest-button" class="secondary-button">
+                Run backtest
+            </button>
+            <button id="adaptive-learning-button" class="secondary-button">
+                Test online replay for this stock
+            </button>
+            <p class="button-help">
+                Diagnostic only. The production model is trained with
+                Train / retrain models.
+            </p>
+            <button id="add-self-training-button" class="secondary-button">
+                Add current to self-training
+            </button>
+            <button id="run-self-training-button" class="secondary-button">
+                Run selected learning cycle
+            </button>
+            <p class="button-help">
+                Uses only completed-candle outcomes, never guessed labels.
+            </p>
+            <button id="scan-button" class="secondary-button">
+                Build & scan NIFTY 50
+            </button>
+            <p class="button-help">
+                Trains missing NIFTY 50 models first, then ranks all available
+                results.
+            </p>
+            <div class="scanner-options">
+                <label for="scan-limit">Results</label>
+                <select id="scan-limit">
+                    <option value="5" selected>Top 5</option>
+                    <option value="10">Top 10</option>
+                </select>
+                <label for="scan-threshold">Threshold</label>
+                <select id="scan-threshold">
+                    <option value="70">70%</option>
+                    <option value="80">80%</option>
+                    <option value="90" selected>90%</option>
+                </select>
+            </div>
+
+            <div class="status-panel">
+                <span id="status-dot" class="status-dot"></span>
+                <span id="status-text">Ready</span>
+            </div>
+
+            <div class="warning">
+                Educational and research use only. This is not investment
+                advice, and predictions can be wrong.
+            </div>
+        </aside>
+
+        <main class="content">
+            <header class="page-header">
+                <div>
+                    <p class="eyebrow">INDIAN EQUITIES | 15-MINUTE CANDLES</p>
+                    <h2 id="page-symbol">RELIANCE.NS</h2>
+                    <p id="as-of">Train a model to begin.</p>
+                </div>
+                <div class="header-actions">
+                    <div class="live-quote" aria-live="polite">
+                        <div class="quote-heading">
+                            <span id="quote-status-dot" class="quote-status-dot"></span>
+                            <span id="market-state">LOADING</span>
+                        </div>
+                        <strong id="live-price">--</strong>
+                        <span id="live-change" class="quote-change">--</span>
+                        <small id="quote-updated">Refreshing quote...</small>
+                    </div>
+                    <a href="/docs" target="_blank" class="docs-link">API docs</a>
+                </div>
+            </header>
+
+            <section class="top-grid">
+                <article id="prediction-card" class="card prediction-card">
+                    <div>
+                        <p class="card-label">1-HOUR SIGNAL</p>
+                        <div id="prediction" class="prediction neutral">--</div>
+                        <p id="model-name">No model loaded</p>
+                        <p id="signal-reasons" class="signal-reasons"></p>
+                    </div>
+                    <div id="confidence-meter" class="confidence-meter">
+                        <div>
+                            <strong id="confidence">--%</strong>
+                            <span>confidence</span>
+                        </div>
+                    </div>
+                    <div class="probabilities">
+                        <div><span>BUY</span><strong id="buy-prob">--%</strong></div>
+                        <div><span>NO TRADE</span><strong id="no-trade-prob">--%</strong></div>
+                        <div><span>SELL</span><strong id="sell-prob">--%</strong></div>
+                    </div>
+                </article>
+
+                <article class="card indicators-card">
+                    <p class="card-label">TECHNICAL SNAPSHOT</p>
+                    <div class="indicator-grid">
+                        <div><span>RSI (14)</span><strong id="rsi">--</strong></div>
+                        <div><span>Close</span><strong id="close">--</strong></div>
+                        <div><span>EMA trend</span><strong id="ema-trend">--</strong></div>
+                        <div><span>MACD</span><strong id="macd-trend">--</strong></div>
+                        <div><span>ATR (14)</span><strong id="atr">--</strong></div>
+                        <div><span>Candle date</span><strong id="candle-date">--</strong></div>
+                        <div><span>NIFTY trend</span><strong id="nifty-trend">--</strong></div>
+                        <div><span>NIFTY 5-bar</span><strong id="nifty-return">--</strong></div>
+                        <div><span>India VIX</span><strong id="india-vix">--</strong></div>
+                        <div><span>Sector trend</span><strong id="sector-trend">--</strong></div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="card adaptive-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="card-label">EXPERIMENTAL ONLINE REPLAY</p>
+                        <h3>BUY/SELL attempts first, NO TRADE skipped</h3>
+                        <p id="adaptive-summary" class="section-note">
+                            This is a diagnostic online learner, not the
+                            production signal model.
+                        </p>
+                    </div>
+                    <button id="adaptive-refresh-button" class="inline-button">
+                        Refresh result
+                    </button>
+                </div>
+                <div class="preparation-panel">
+                    <div class="progress-heading">
+                        <span id="adaptive-message">No replay is running.</span>
+                        <strong id="adaptive-percent">0%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="adaptive-bar" class="progress-bar"></div>
+                    </div>
+                    <small id="adaptive-counts">0 of 0 candles processed</small>
+                </div>
+                <div class="self-training-metrics">
+                    <div>
+                        <span>Actionable accuracy</span>
+                        <strong id="adaptive-accuracy">--%</strong>
+                    </div>
+                    <div>
+                        <span>Majority baseline</span>
+                        <strong id="adaptive-baseline">--%</strong>
+                    </div>
+                    <div>
+                        <span>Edge</span>
+                        <strong id="adaptive-edge">--%</strong>
+                    </div>
+                    <div>
+                        <span>Scored BUY/SELL</span>
+                        <strong id="adaptive-total">--</strong>
+                    </div>
+                    <div>
+                        <span>Initial training bars</span>
+                        <strong id="adaptive-initial">--</strong>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Candle</th>
+                                <th>Prediction</th>
+                                <th>Actual</th>
+                                <th>Confidence</th>
+                                <th>Result</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adaptive-results-body">
+                            <tr><td colspan="5">No adaptive replay yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card scanner-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="card-label">TRAINED MODEL SCANNER</p>
+                        <h3>Strongest 1-hour signals</h3>
+                        <p id="scanner-summary" class="section-note">
+                            Run the scanner to rank stocks with saved models.
+                        </p>
+                    </div>
+                    <div class="scanner-actions">
+                        <label for="scan-universe" class="sr-only">
+                            Scanner universe
+                        </label>
+                        <select id="scan-universe">
+                            <option value="nifty50" selected>NIFTY 50</option>
+                            <option value="nifty100" disabled>
+                                NIFTY 100 - Coming soon
+                            </option>
+                            <option value="nifty200" disabled>
+                                NIFTY 200 - Coming soon
+                            </option>
+                        </select>
+                        <button id="scan-refresh-button" class="inline-button">
+                            Quick scan trained only
+                        </button>
+                        <button id="prepare-scan-button" class="inline-button primary-inline">
+                            Build missing & scan all 50
+                        </button>
+                    </div>
+                </div>
+                <div id="preparation-panel" class="preparation-panel">
+                    <div class="progress-heading">
+                        <span id="preparation-message">
+                            Full-universe preparation has not started.
+                        </span>
+                        <strong id="preparation-percent">0%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="preparation-bar" class="progress-bar"></div>
+                    </div>
+                    <small id="preparation-counts">
+                        0 of 50 checked
+                    </small>
+                </div>
+                <div class="scanner-grid">
+                    <div>
+                        <h4 class="up">Top BUY signals</h4>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Stock</th>
+                                        <th>Confidence</th>
+                                        <th>Quality edge</th>
+                                        <th>RSI</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="scan-up-body">
+                                    <tr><td colspan="5">No scan yet.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="down">Top SELL signals</h4>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Stock</th>
+                                        <th>Confidence</th>
+                                        <th>Quality edge</th>
+                                        <th>RSI</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="scan-down-body">
+                                    <tr><td colspan="5">No scan yet.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <p class="scanner-warning">
+                    Confidence ranks model certainty, not expected return or
+                    guaranteed accuracy. Only locally trained NIFTY 50 stocks
+                    are scanned.
+                </p>
+            </section>
+
+            <section class="card self-training-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="card-label">TRUE-LABEL SELF-TRAINING</p>
+                        <h3>Selected-stock forward evaluation</h3>
+                        <p id="self-training-summary" class="section-note">
+                            Select stocks from the sidebar to track honest
+                            4-candle outcomes.
+                        </p>
+                    </div>
+                    <button id="refresh-self-training-button" class="inline-button">
+                        Refresh
+                    </button>
+                </div>
+                <div class="self-training-metrics">
+                    <div>
+                        <span>Raw accuracy</span>
+                        <strong id="self-raw-accuracy">--%</strong>
+                    </div>
+                    <div>
+                        <span>Actionable accuracy</span>
+                        <strong id="self-actionable-accuracy">--%</strong>
+                    </div>
+                    <div>
+                        <span>Settled</span>
+                        <strong id="self-settled">--</strong>
+                    </div>
+                    <div>
+                        <span>Pending</span>
+                        <strong id="self-pending">--</strong>
+                    </div>
+                    <div>
+                        <span>Judgment</span>
+                        <strong id="self-judgement">--</strong>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Stock</th>
+                                <th>Status</th>
+                                <th>Settled</th>
+                                <th>Raw acc.</th>
+                                <th>Actionable</th>
+                                <th>Edge</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="self-watchlist-body">
+                            <tr><td colspan="7">No stocks selected.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="self-training-grid">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Stock</th>
+                                    <th>Model</th>
+                                    <th>Shown</th>
+                                    <th>Conf.</th>
+                                    <th>Actual</th>
+                                    <th>Result</th>
+                                </tr>
+                            </thead>
+                            <tbody id="self-predictions-body">
+                                <tr><td colspan="6">No forecasts yet.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Stock</th>
+                                    <th>Action</th>
+                                    <th>New rows</th>
+                                    <th>Prediction</th>
+                                    <th>Finished</th>
+                                </tr>
+                            </thead>
+                            <tbody id="self-cycles-body">
+                                <tr><td colspan="5">No cycles yet.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <p class="scanner-warning">
+                    "Self-training" here means automatic retraining on real
+                    4-candle outcomes. Predictions are evaluation records,
+                    not training labels.
+                </p>
+            </section>
+
+            <section class="paper-grid">
+                <article class="card metric">
+                    <span>Paper win rate</span>
+                    <strong id="paper-win-rate">--%</strong>
+                </article>
+                <article class="card metric">
+                    <span>Settled trades</span>
+                    <strong id="paper-settled">--</strong>
+                </article>
+                <article class="card metric">
+                    <span>Pending trades</span>
+                    <strong id="paper-pending">--</strong>
+                </article>
+                <article class="card metric">
+                    <span>Correct / Incorrect</span>
+                    <strong id="paper-score">-- / --</strong>
+                </article>
+            </section>
+
+            <section class="card quality-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="card-label">MODEL RELIABILITY</p>
+                        <h3>Calibrated confidence quality</h3>
+                        <p id="quality-summary" class="section-note">
+                            Retrain this stock with model v5 to view reliability.
+                        </p>
+                    </div>
+                    <div class="quality-stats">
+                        <span>WF accuracy <strong id="quality-accuracy">--</strong></span>
+                        <span>Baseline <strong id="quality-baseline">--</strong></span>
+                        <span>ECE <strong id="quality-ece">--</strong></span>
+                    </div>
+                </div>
+                <div id="calibration-chart" class="calibration-chart"></div>
+            </section>
+
+            <section class="card chart-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="card-label">PRICE ACTION</p>
+                        <h3>Candles with EMA20 and EMA50</h3>
+                    </div>
+                </div>
+                <div id="price-chart" class="chart"></div>
+            </section>
+
+            <section class="metrics-grid">
+                <article class="card metric">
+                    <span>Trade win rate</span><strong id="win-rate">--%</strong>
+                </article>
+                <article class="card metric">
+                    <span>Total return</span><strong id="total-return">--%</strong>
+                </article>
+                <article class="card metric">
+                    <span>Max drawdown</span><strong id="max-drawdown">--%</strong>
+                </article>
+                <article class="card metric">
+                    <span>Trades</span><strong id="trade-count">--</strong>
+                </article>
+                <article class="card metric">
+                    <span>Avg win / loss</span><strong id="avg-win-loss">--</strong>
+                </article>
+                <article class="card metric">
+                    <span>Profit factor</span><strong id="profit-factor">--</strong>
+                </article>
+                <article class="card metric">
+                    <span>Sharpe</span><strong id="sharpe-ratio">--</strong>
+                </article>
+            </section>
+
+            <section class="card chart-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="card-label">STRATEGY BACKTEST</p>
+                        <h3>Capital curve from filtered BUY/SELL trades</h3>
+                    </div>
+                </div>
+                <div id="profit-chart" class="chart"></div>
+            </section>
+
+            <section class="card table-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="card-label">PREDICTION LOG</p>
+                        <h3>Local SQLite history</h3>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Direction</th>
+                                <th>Confidence</th>
+                                <th>Actual</th>
+                                <th>Result</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <tr><td colspan="5">No predictions yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div id="toast" class="toast"></div>
+        </main>
+    </div>
+    <script id="stock-catalog" type="application/json">
+        {{ stock_catalog | tojson }}
+    </script>
+    <script src="{{ url_for('static', path='dashboard.js') }}"></script>
+</body>
+</html>
+
